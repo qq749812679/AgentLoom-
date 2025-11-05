@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import time
+import psutil
+import tracemalloc
 from dataclasses import dataclass
 from typing import Dict, Any, List, Optional, Callable
 from pathlib import Path
@@ -298,21 +300,56 @@ class ModelOptimizer:
         )
     
     def _get_memory_usage(self) -> float:
-        """Get current memory usage in MB (mock implementation)"""
-        # In real implementation, would use psutil or similar
-        return np.random.uniform(500, 1500)
+        """Get current memory usage in MB"""
+        process = psutil.Process()
+        memory_info = process.memory_info()
+        return memory_info.rss / (1024 * 1024)  # Convert to MB
     
     def _get_gpu_utilization(self) -> float:
-        """Get current GPU utilization (mock implementation)"""
-        # In real implementation, would use nvidia-ml-py or similar
-        return np.random.uniform(0.3, 0.9)
+        """Get current GPU utilization"""
+        try:
+            # Try to import GPUtil for NVIDIA GPUs
+            import GPUtil
+            gpus = GPUtil.getGPUs()
+            if gpus:
+                return gpus[0].load  # Return first GPU utilization
+        except ImportError:
+            pass
+        except Exception as e:
+            self.logger.log({"event": "gpu_monitoring.error", "error": str(e)})
+
+        # Return CPU utilization as fallback
+        return psutil.cpu_percent(interval=0.1) / 100.0
     
     def _calculate_quality_score(self, results: List[Any]) -> float:
         """Calculate quality score for generated results"""
-        # Mock quality calculation - in real implementation would use actual quality metrics
         if not results:
             return 0.0
-        return np.random.uniform(0.7, 0.95)
+
+        scores = []
+        for result in results:
+            score = 1.0
+
+            # Check if result is valid (not None or empty)
+            if result is None:
+                score *= 0.5
+
+            # Check result type and apply specific scoring
+            if isinstance(result, (str, bytes)):
+                # For text/binary results, check if it's not empty
+                if len(result) == 0:
+                    score *= 0.5
+                else:
+                    # Normalize score based on expected length
+                    score *= min(1.0, len(result) / 1000)
+            elif hasattr(result, '__len__'):
+                # For collections, check if not empty
+                if len(result) == 0:
+                    score *= 0.5
+
+            scores.append(score)
+
+        return np.mean(scores) if scores else 0.0
     
     def get_performance_report(self) -> Dict[str, Any]:
         """Generate comprehensive performance report"""

@@ -49,7 +49,8 @@ class FeedbackLearner:
                     if 1 <= rating <= 5:
                         ratings.append(rating)
                         rating_counts[rating] += 1
-                except:
+                except (json.JSONDecodeError, KeyError) as e:
+                    # Log parsing errors silently and continue
                     continue
         
         return {
@@ -74,7 +75,8 @@ class FeedbackLearner:
                             "output": data.get("system_output", {}),
                             "rating": data.get("rating", 0)
                         })
-                except:
+                except (json.JSONDecodeError, KeyError) as e:
+                    # Log parsing errors silently and continue
                     continue
         
         return patterns[-20:]  # Return last 20 successful patterns

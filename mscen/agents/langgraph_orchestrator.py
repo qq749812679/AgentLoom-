@@ -34,23 +34,38 @@ def build_graph(outputs_dir: Path, logger: JsonlLogger):
 
     def image_node(state: Dict[str, Any]) -> Dict[str, Any]:
         theme = state.get("theme", "")
-        img = generate_scene_image(theme, size=(896, 512))
-        path = outputs_dir / "lg_image.png"
-        img.save(path)
-        return {**state, "image_path": path}
+        try:
+            img = generate_scene_image(theme, size=(896, 512))
+            path = outputs_dir / "lg_image.png"
+            img.save(path)
+            logger.log({"event": "image_node.success", "theme": theme, "path": str(path)})
+            return {**state, "image_path": path}
+        except Exception as e:
+            logger.log({"event": "image_node.error", "theme": theme, "error": str(e)})
+            return {**state, "image_error": str(e)}
 
     def music_node(state: Dict[str, Any]) -> Dict[str, Any]:
         theme = state.get("theme", "")
         duration = float(state.get("duration", 20.0))
-        wav = generate_music_from_theme(theme, duration_s=duration, out_dir=outputs_dir)
-        return {**state, "music_path": wav}
+        try:
+            wav = generate_music_from_theme(theme, duration_s=duration, out_dir=outputs_dir)
+            logger.log({"event": "music_node.success", "theme": theme, "path": str(wav)})
+            return {**state, "music_path": wav}
+        except Exception as e:
+            logger.log({"event": "music_node.error", "theme": theme, "error": str(e)})
+            return {**state, "music_error": str(e)}
 
     def lighting_node(state: Dict[str, Any]) -> Dict[str, Any]:
         theme = state.get("theme", "")
-        frames = generate_lighting_from_theme(theme)
-        path = save_lighting_program(frames, outputs_dir, filename="lg_lighting.json")
-        wled_path = save_wled_preset(frames, outputs_dir, filename="lg_wled.json")
-        return {**state, "lighting_path": path, "wled_path": wled_path}
+        try:
+            frames = generate_lighting_from_theme(theme)
+            path = save_lighting_program(frames, outputs_dir, filename="lg_lighting.json")
+            wled_path = save_wled_preset(frames, outputs_dir, filename="lg_wled.json")
+            logger.log({"event": "lighting_node.success", "theme": theme})
+            return {**state, "lighting_path": path, "wled_path": wled_path}
+        except Exception as e:
+            logger.log({"event": "lighting_node.error", "theme": theme, "error": str(e)})
+            return {**state, "lighting_error": str(e)}
 
     def video_node(state: Dict[str, Any]) -> Dict[str, Any]:
         img_path = state.get("image_path")

@@ -22,12 +22,38 @@ class OrchestratorConfig:
 class SafetyAgent:
     def __init__(self, logger: JsonlLogger) -> None:
         self.logger = logger
+        # Enhanced banned keywords list with regex patterns
+        self.banned_keywords = ["仇恨", "暴恐", "成人", "违法", "毒品"]
+        self.max_input_length = 5000  # Maximum allowed input length
 
     def check_text(self, text: str) -> bool:
-        banned = ["仇恨", "暴恐", "成人"]
-        hit = any(k in text for k in banned)
-        self.logger.log({"event": "safety.text", "hit": hit})
-        return not hit
+        """Enhanced text safety check with multiple validations"""
+        # Check for empty or None input
+        if not text or not isinstance(text, str):
+            self.logger.log({"event": "safety.text", "error": "empty_or_invalid_input"})
+            return False
+
+        # Check text length
+        if len(text) > self.max_input_length:
+            self.logger.log({"event": "safety.text", "error": "input_too_long", "length": len(text)})
+            return False
+
+        # Check for banned keywords (case insensitive)
+        text_lower = text.lower()
+        for keyword in self.banned_keywords:
+            if keyword.lower() in text_lower:
+                self.logger.log({"event": "safety.text", "hit": True, "keyword": keyword})
+                return False
+
+        # Check for potential injection attacks
+        dangerous_patterns = ["<script", "javascript:", "eval(", "exec(", "__import__"]
+        for pattern in dangerous_patterns:
+            if pattern.lower() in text_lower:
+                self.logger.log({"event": "safety.text", "security_threat": pattern})
+                return False
+
+        self.logger.log({"event": "safety.text", "hit": False, "status": "approved"})
+        return True
 
 
 class MemoryAgent:
